@@ -1,0 +1,1417 @@
+<script>
+  (function () {
+    'use strict';
+
+    const MAX_FILE_SIZES = {
+      profilePhoto: 2 * 1024 * 1024,
+      nidPassport: 5 * 1024 * 1024,
+      educationalCertificate: 5 * 1024 * 1024,
+      professionalId: 5 * 1024 * 1024
+    };
+
+    const ALLOWED_EXTS = {
+      profilePhoto: ['jpg', 'jpeg', 'png'],
+      nidPassport: ['jpg', 'jpeg', 'png', 'pdf'],
+      educationalCertificate: ['jpg', 'jpeg', 'png', 'pdf'],
+      professionalId: ['jpg', 'jpeg', 'png', 'pdf']
+    };
+
+    const ALLOWED_MIMES = {
+      profilePhoto: ['image/jpeg', 'image/png'],
+      nidPassport: ['image/jpeg', 'image/png', 'application/pdf'],
+      educationalCertificate: ['image/jpeg', 'image/png', 'application/pdf'],
+      professionalId: ['image/jpeg', 'image/png', 'application/pdf']
+    };
+
+    const EDUCATION_LEVELS = [
+      { value: 'SSC / Equivalent', key: 'eduSSC' },
+      { value: 'HSC / Equivalent', key: 'eduHSC' },
+      { value: 'Diploma', key: 'eduDiploma' },
+      { value: "Bachelor's / Honours", key: 'eduBachelor' },
+      { value: 'Engineering', key: 'eduEngineering' },
+      { value: "Master's", key: 'eduMaster' },
+      { value: 'MPhil', key: 'eduMPhil' },
+      { value: 'PhD', key: 'eduPhD' },
+      { value: 'Other', key: 'eduOther' }
+    ];
+
+    const state = {
+      lang: localStorage.getItem('wcm_lang') === 'bn' ? 'bn' : 'en',
+      theme: localStorage.getItem('wcm_theme') === 'dark' ? 'dark' : 'light',
+      view: (window.PORTAL_BOOT && window.PORTAL_BOOT.initialView === 'admin') ? 'admin' : 'register',
+      currentStep: 0,
+      totalSteps: 6,
+      educations: [createEmptyEducation()],
+      documents: {
+        profilePhoto: null,
+        nidPassport: null,
+        educationalCertificate: null,
+        professionalId: null
+      },
+      activeErrors: {},
+      phoneCheckTimer: null,
+      phoneDuplicateError: false,
+      isSubmitting: false,
+
+      // Admin state
+      adminToken: sessionStorage.getItem('wcm_admin_token') || '',
+      adminLabel: '',
+      adminRecords: [],
+      selectedRecordId: ''
+    };
+
+    function createEmptyEducation() {
+      return {
+        level: '',
+        institution: '',
+        boardUniversity: '',
+        department: '',
+        passingYear: '',
+        result: ''
+      };
+    }
+
+    function t(key) {
+      const dict = (window.PORTAL_I18N && window.PORTAL_I18N[state.lang]) || window.PORTAL_I18N.en;
+      return dict[key] !== undefined ? dict[key] : (window.PORTAL_I18N.en[key] || key);
+    }
+
+    function escapeHtml(str) {
+      return String(str === null || str === undefined ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function callServer(fnName) {
+      const args = Array.prototype.slice.call(arguments, 1);
+      return new Promise(function (resolve, reject) {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+          reject(new Error('Google Apps Script runtime not detected. Deploy as a Google Apps Script Web App to connect to Sheets & Drive.'));
+          return;
+        }
+        const runner = google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(function (err) {
+            reject(err instanceof Error ? err : new Error(String(err && err.message ? err.message : err)));
+          });
+        runner[fnName].apply(runner, args);
+      });
+    }
+
+    function showToast(message, type) {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'toast' + (type ? ' toast-' + type : '');
+      el.innerHTML = '<span>' + escapeHtml(message) + '</span>';
+      container.appendChild(el);
+      setTimeout(function () {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        el.style.transition = 'all 0.2s ease';
+        setTimeout(function () { el.remove(); }, 220);
+      }, 3800);
+    }
+
+    // ==================== THEME & LANGUAGE ====================
+    function applyTheme(theme) {
+      state.theme = theme === 'dark' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      localStorage.setItem('wcm_theme', state.theme);
+
+      const moon = document.getElementById('themeIconMoon');
+      const sun = document.getElementById('themeIconSun');
+      const btn = document.getElementById('themeToggleBtn');
+      if (state.theme === 'dark') {
+        moon.classList.add('hidden');
+        sun.classList.remove('hidden');
+        btn.title = t('themeToLight');
+      } else {
+        sun.classList.add('hidden');
+        moon.classList.remove('hidden');
+        btn.title = t('themeToDark');
+      }
+    }
+
+    function applyLanguage(lang) {
+      state.lang = lang === 'bn' ? 'bn' : 'en';
+      document.documentElement.lang = state.lang;
+      localStorage.setItem('wcm_lang', state.lang);
+
+      document.getElementById('langEnBtn').classList.toggle('active', state.lang === 'en');
+      document.getElementById('langBnBtn').classList.toggle('active', state.lang === 'bn');
+
+      document.querySelectorAll('[data-i18n]').forEach(function (el) {
+        const key = el.getAttribute('data-i18n');
+        el.textContent = t(key);
+      });
+
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) {
+        const key = el.getAttribute('data-i18n-placeholder');
+        el.setAttribute('placeholder', t(key));
+      });
+
+      // Toggle button label depends on current view
+      updateViewToggleLabel();
+
+      // Privacy policy rich HTML
+      document.getElementById('privacyModalContent').innerHTML = t('privacyBodyHtml');
+      const contactEmail = (window.PORTAL_BOOT && window.PORTAL_BOOT.privacyContactEmail) || 'Community Administrator';
+      document.getElementById('privacyContactRow').innerHTML =
+        '<strong>' + escapeHtml(t('privacyContactLabel')) + '</strong> ' + escapeHtml(contactEmail);
+
+      // Re-render dynamic UI parts in the new language
+      renderEducationList();
+      renderInterestChips();
+      renderAllDocumentPreviews();
+      reRenderActiveErrors();
+      applyTheme(state.theme);
+
+      if (state.view === 'admin' && state.adminRecords.length > 0) {
+        renderAdminTable();
+      }
+    }
+
+    function updateViewToggleLabel() {
+      const labelEl = document.getElementById('toggleViewLabel');
+      labelEl.textContent = state.view === 'admin' ? t('navRegisterBtn') : t('navAdminBtn');
+    }
+
+    // ==================== VIEW SWITCHING ====================
+    function switchView(viewName) {
+      state.view = viewName === 'admin' ? 'admin' : 'register';
+      const regView = document.getElementById('registrationView');
+      const admView = document.getElementById('adminView');
+      const mainContainer = document.getElementById('mainContainer');
+
+      if (state.view === 'admin') {
+        regView.classList.add('hidden');
+        admView.classList.remove('hidden');
+        mainContainer.classList.add('admin-wide');
+        verifyOrPromptAdmin();
+      } else {
+        admView.classList.add('hidden');
+        regView.classList.remove('hidden');
+        mainContainer.classList.remove('admin-wide');
+      }
+      updateViewToggleLabel();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== STEP NAVIGATION & PROGRESS ====================
+    function goToStep(stepIdx) {
+      if (stepIdx < 0 || stepIdx >= state.totalSteps) return;
+      state.currentStep = stepIdx;
+
+      document.querySelectorAll('.step-panel').forEach(function (panel) {
+        const idx = Number(panel.getAttribute('data-step'));
+        panel.classList.toggle('hidden', idx !== stepIdx);
+      });
+
+      document.querySelectorAll('.step-pill').forEach(function (pill) {
+        const idx = Number(pill.getAttribute('data-step'));
+        pill.classList.toggle('active', idx === stepIdx);
+        pill.classList.toggle('completed', idx < stepIdx);
+      });
+
+      document.getElementById('prevStepBtn').classList.toggle('hidden', stepIdx === 0);
+      document.getElementById('nextStepBtn').classList.toggle('hidden', stepIdx === state.totalSteps - 1);
+      document.getElementById('submitFormBtn').classList.toggle('hidden', stepIdx !== state.totalSteps - 1);
+
+      updateProgressBar();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateProgressBar() {
+      const trackedIds = [
+        'fullName', 'fatherName', 'motherName', 'dateOfBirth', 'gender',
+        'whatsappNumber', 'email', 'nationality',
+        'presentAddress', 'permanentAddress', 'district', 'upazilaThana', 'division', 'country',
+        'professionalStatus', 'organization', 'designation', 'professionalField', 'workplaceAddress',
+        'reasonToJoin', 'areasOfInterest'
+      ];
+
+      let filled = 0;
+      let total = trackedIds.length + 2; // +1 for education, +1 for consent
+
+      trackedIds.forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el && String(el.value || '').trim() !== '') {
+          filled++;
+        }
+      });
+
+      const hasEdu = state.educations.some(function (ed) {
+        return ed.level || ed.institution || ed.department;
+      });
+      if (hasEdu) filled++;
+
+      if (document.getElementById('consentGiven').checked) filled++;
+
+      const pct = Math.min(100, Math.round((filled / total) * 100));
+      document.getElementById('progressFill').style.width = pct + '%';
+      document.getElementById('progressPctBadge').textContent = pct + '%';
+    }
+
+    // ==================== PHONE VALIDATION (CLIENT-SIDE MIRROR) ====================
+    function validatePhoneClient(raw) {
+      const trimmed = String(raw || '').trim();
+      if (!trimmed) return { valid: false, code: 'PHONE_REQUIRED' };
+      let cleaned = trimmed.replace(/[\s\-\(\)\.]/g, '');
+      if (cleaned.startsWith('00')) cleaned = '+' + cleaned.slice(2);
+
+      if (/^01[3-9]\d{8}$/.test(cleaned)) {
+        return { valid: true, normalized: '+880' + cleaned.slice(1) };
+      }
+      if (/^8801[3-9]\d{8}$/.test(cleaned)) {
+        return { valid: true, normalized: '+' + cleaned };
+      }
+      if (/^\+88001[3-9]\d{8}$/.test(cleaned)) {
+        return { valid: true, normalized: '+880' + cleaned.slice(5) };
+      }
+      if (/^\+8801[3-9]\d{8}$/.test(cleaned)) {
+        return { valid: true, normalized: cleaned };
+      }
+      if (cleaned.startsWith('+880') || cleaned.startsWith('880')) {
+        return { valid: false, code: 'INVALID_BD_PHONE' };
+      }
+      if (/^\+[1-9]\d{7,14}$/.test(cleaned)) {
+        return { valid: true, normalized: cleaned };
+      }
+      return { valid: false, code: 'INVALID_PHONE_FORMAT' };
+    }
+
+    function setFieldError(fieldName, errorCode) {
+      if (errorCode) {
+        state.activeErrors[fieldName] = errorCode;
+      } else {
+        delete state.activeErrors[fieldName];
+      }
+
+      const errEl = document.getElementById('err_' + fieldName);
+      const inputEl = document.getElementById(fieldName);
+      if (errEl) {
+        if (errorCode) {
+          errEl.textContent = t('err_' + errorCode);
+          errEl.classList.add('visible');
+        } else {
+          errEl.textContent = '';
+          errEl.classList.remove('visible');
+        }
+      }
+      if (inputEl) {
+        inputEl.classList.toggle('is-invalid', Boolean(errorCode));
+      }
+      if (fieldName === 'consentGiven') {
+        const box = document.getElementById('consentBox');
+        if (box) box.classList.toggle('is-invalid', Boolean(errorCode));
+      }
+    }
+
+    function reRenderActiveErrors() {
+      Object.keys(state.activeErrors).forEach(function (fieldName) {
+        const code = state.activeErrors[fieldName];
+        const errEl = document.getElementById('err_' + fieldName);
+        if (errEl) {
+          errEl.textContent = t('err_' + code);
+        }
+      });
+    }
+
+    function validateStep(stepIdx) {
+      let ok = true;
+
+      if (stepIdx === 0) {
+        const fullName = document.getElementById('fullName').value.trim();
+        if (fullName.length < 2) {
+          setFieldError('fullName', 'FULL_NAME_REQUIRED');
+          ok = false;
+        } else {
+          setFieldError('fullName', '');
+        }
+
+        const dob = document.getElementById('dateOfBirth').value;
+        if (dob) {
+          const d = new Date(dob + 'T00:00:00Z');
+          if (isNaN(d.getTime()) || d.getTime() > Date.now() || d.getUTCFullYear() < 1920) {
+            setFieldError('dateOfBirth', 'INVALID_DOB');
+            ok = false;
+          } else {
+            setFieldError('dateOfBirth', '');
+          }
+        } else {
+          setFieldError('dateOfBirth', '');
+        }
+
+        const phoneVal = document.getElementById('whatsappNumber').value;
+        const phoneCheck = validatePhoneClient(phoneVal);
+        if (!phoneCheck.valid) {
+          setFieldError('whatsappNumber', phoneCheck.code);
+          ok = false;
+        } else if (state.phoneDuplicateError) {
+          setFieldError('whatsappNumber', 'DUPLICATE_WHATSAPP');
+          ok = false;
+        } else {
+          setFieldError('whatsappNumber', '');
+        }
+
+        const altVal = document.getElementById('alternativeContact').value.trim();
+        if (altVal) {
+          const altCheck = validatePhoneClient(altVal);
+          if (!altCheck.valid) {
+            setFieldError('alternativeContact', 'INVALID_ALT_PHONE');
+            ok = false;
+          } else {
+            setFieldError('alternativeContact', '');
+          }
+        } else {
+          setFieldError('alternativeContact', '');
+        }
+
+        const emailVal = document.getElementById('email').value.trim();
+        if (emailVal && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailVal)) {
+          setFieldError('email', 'INVALID_EMAIL');
+          ok = false;
+        } else {
+          setFieldError('email', '');
+        }
+      }
+
+      if (stepIdx === 2) {
+        let eduErr = '';
+        for (let i = 0; i < state.educations.length; i++) {
+          const yr = String(state.educations[i].passingYear || '').trim();
+          if (yr && (!/^\d{4}$/.test(yr) || Number(yr) < 1950 || Number(yr) > 2035)) {
+            eduErr = 'INVALID_PASSING_YEAR';
+            break;
+          }
+        }
+        setFieldError('educations', eduErr);
+        if (eduErr) ok = false;
+      }
+
+      if (stepIdx === 5) {
+        if (!document.getElementById('consentGiven').checked) {
+          setFieldError('consentGiven', 'CONSENT_REQUIRED');
+          ok = false;
+        } else {
+          setFieldError('consentGiven', '');
+        }
+      }
+
+      return ok;
+    }
+
+    function scheduleLivePhoneCheck() {
+      clearTimeout(state.phoneCheckTimer);
+      const pill = document.getElementById('whatsappStatusPill');
+      const raw = document.getElementById('whatsappNumber').value;
+      state.phoneDuplicateError = false;
+
+      if (!raw.trim()) {
+        pill.classList.add('hidden');
+        return;
+      }
+
+      const check = validatePhoneClient(raw);
+      if (!check.valid) {
+        pill.classList.add('hidden');
+        return;
+      }
+
+      setFieldError('whatsappNumber', '');
+      pill.className = 'field-status-pill';
+      pill.textContent = t('checkingPhone');
+      pill.classList.remove('hidden');
+
+      state.phoneCheckTimer = setTimeout(function () {
+        callServer('checkWhatsAppAvailability', raw)
+          .then(function (res) {
+            // Confirm input hasn't changed since request
+            if (document.getElementById('whatsappNumber').value !== raw) return;
+            if (res && res.valid && res.available) {
+              state.phoneDuplicateError = false;
+              pill.className = 'field-status-pill ok';
+              pill.textContent = '✓ ' + t('phoneAvailable') + ' (' + res.normalized + ')';
+              setFieldError('whatsappNumber', '');
+            } else if (res && res.errorCode === 'DUPLICATE_WHATSAPP') {
+              state.phoneDuplicateError = true;
+              pill.classList.add('hidden');
+              setFieldError('whatsappNumber', 'DUPLICATE_WHATSAPP');
+            } else {
+              pill.classList.add('hidden');
+            }
+          })
+          .catch(function () {
+            pill.classList.add('hidden');
+          });
+      }, 550);
+    }
+
+    // ==================== DYNAMIC EDUCATION REPEATER ====================
+    function renderEducationList() {
+      const container = document.getElementById('educationList');
+      container.innerHTML = '';
+
+      state.educations.forEach(function (edu, idx) {
+        const card = document.createElement('div');
+        card.className = 'edu-item';
+
+        const optionsHtml = ['<option value="">' + escapeHtml(t('optSelect')) + '</option>']
+          .concat(EDUCATION_LEVELS.map(function (lvl) {
+            const sel = edu.level === lvl.value ? ' selected' : '';
+            return '<option value="' + escapeHtml(lvl.value) + '"' + sel + '>' + escapeHtml(t(lvl.key)) + '</option>';
+          }))
+          .join('');
+
+        const removeBtnHtml = state.educations.length > 1
+          ? '<button type="button" class="btn btn-danger btn-sm" data-remove-edu="' + idx + '">' + escapeHtml(t('btnRemove')) + '</button>'
+          : '';
+
+        card.innerHTML =
+          '<div class="edu-item-head">' +
+            '<span class="edu-item-title">' + escapeHtml(t('eduRecordTitle')) + ' #' + (idx + 1) + '</span>' +
+            removeBtnHtml +
+          '</div>' +
+          '<div class="form-grid">' +
+            '<div class="field-group">' +
+              '<label class="field-label">' + escapeHtml(t('lblEduLevel')) + '</label>' +
+              '<select class="field-select" data-edu-idx="' + idx + '" data-edu-field="level">' + optionsHtml + '</select>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label">' + escapeHtml(t('lblInstitution')) + '</label>' +
+              '<input class="field-input" type="text" maxlength="180" data-edu-idx="' + idx + '" data-edu-field="institution" value="' + escapeHtml(edu.institution) + '" placeholder="' + escapeHtml(t('phInstitution')) + '" />' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label">' + escapeHtml(t('lblBoardUni')) + '</label>' +
+              '<input class="field-input" type="text" maxlength="180" data-edu-idx="' + idx + '" data-edu-field="boardUniversity" value="' + escapeHtml(edu.boardUniversity) + '" placeholder="' + escapeHtml(t('phBoardUni')) + '" />' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label">' + escapeHtml(t('lblDepartment')) + '</label>' +
+              '<input class="field-input" type="text" maxlength="150" data-edu-idx="' + idx + '" data-edu-field="department" value="' + escapeHtml(edu.department) + '" placeholder="' + escapeHtml(t('phDepartment')) + '" />' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label">' + escapeHtml(t('lblPassingYear')) + '</label>' +
+              '<input class="field-input" type="text" inputmode="numeric" maxlength="4" data-edu-idx="' + idx + '" data-edu-field="passingYear" value="' + escapeHtml(edu.passingYear) + '" placeholder="' + escapeHtml(t('phPassingYear')) + '" />' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label">' + escapeHtml(t('lblResult')) + ' <span class="opt-tag">' + escapeHtml(t('optionalBadge')) + '</span></label>' +
+              '<input class="field-input" type="text" maxlength="40" data-edu-idx="' + idx + '" data-edu-field="result" value="' + escapeHtml(edu.result) + '" placeholder="' + escapeHtml(t('phResult')) + '" />' +
+            '</div>' +
+          '</div>';
+
+        container.appendChild(card);
+      });
+    }
+
+    // ==================== INTEREST CHIPS ====================
+    function renderInterestChips() {
+      const wrap = document.getElementById('interestChips');
+      const currentVal = document.getElementById('areasOfInterest').value;
+      const selectedList = currentVal.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      const tags = t('interestTags');
+
+      wrap.innerHTML = '';
+      if (!Array.isArray(tags)) return;
+      tags.forEach(function (tag) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'chip-btn' + (selectedList.includes(tag) ? ' selected' : '');
+        btn.textContent = tag;
+        btn.addEventListener('click', function () {
+          const input = document.getElementById('areasOfInterest');
+          const items = input.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+          const pos = items.indexOf(tag);
+          if (pos === -1) {
+            items.push(tag);
+          } else {
+            items.splice(pos, 1);
+          }
+          input.value = items.join(', ');
+          renderInterestChips();
+          updateProgressBar();
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    // ==================== SECURE FILE UPLOADS ====================
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function handleFileSelection(fieldName, file) {
+      if (!file) return;
+      setFieldError(fieldName, '');
+
+      const extMatch = file.name.toLowerCase().match(/\.([a-z0-9]+)$/);
+      const ext = extMatch ? extMatch[1] : '';
+      if (!ALLOWED_EXTS[fieldName].includes(ext)) {
+        setFieldError(fieldName, 'INVALID_FILE_EXTENSION');
+        return;
+      }
+
+      if (file.type && !ALLOWED_MIMES[fieldName].includes(file.type.toLowerCase())) {
+        setFieldError(fieldName, 'INVALID_FILE_MIME');
+        return;
+      }
+
+      if (file.size > MAX_FILE_SIZES[fieldName]) {
+        setFieldError(fieldName, 'FILE_TOO_LARGE');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const dataUrl = String(ev.target.result || '');
+        const commaIdx = dataUrl.indexOf(',');
+        const base64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+
+        state.documents[fieldName] = {
+          fieldName: fieldName,
+          fileName: file.name,
+          mimeType: file.type || (ext === 'pdf' ? 'application/pdf' : (ext === 'png' ? 'image/png' : 'image/jpeg')),
+          size: file.size,
+          base64Data: base64,
+          previewUrl: dataUrl
+        };
+        renderDocumentPreview(fieldName);
+        updateProgressBar();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderDocumentPreview(fieldName) {
+      const box = document.getElementById('preview_' + fieldName);
+      const card = document.querySelector('.upload-card[data-doc-field="' + fieldName + '"]');
+      const doc = state.documents[fieldName];
+
+      if (!doc) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        if (card) card.classList.remove('has-file');
+        return;
+      }
+
+      if (card) card.classList.add('has-file');
+      const isImg = doc.mimeType.startsWith('image/');
+      const thumbHtml = isImg
+        ? '<img class="file-thumb" src="' + doc.previewUrl + '" alt="preview" />'
+        : '<div class="file-thumb">PDF</div>';
+
+      box.innerHTML =
+        '<div class="file-preview-info">' +
+          thumbHtml +
+          '<div style="min-width:0;">' +
+            '<div class="file-name">' + escapeHtml(doc.fileName) + '</div>' +
+            '<div class="file-size">' + escapeHtml(formatBytes(doc.size)) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="btn btn-danger btn-sm" data-clear-doc="' + fieldName + '">' + escapeHtml(t('btnRemoveFile')) + '</button>';
+      box.classList.remove('hidden');
+    }
+
+    function renderAllDocumentPreviews() {
+      Object.keys(state.documents).forEach(renderDocumentPreview);
+    }
+
+    // ==================== FORM SUBMISSION ====================
+    function collectRegistrationPayload() {
+      const docsPayload = {};
+      Object.keys(state.documents).forEach(function (k) {
+        if (state.documents[k]) {
+          docsPayload[k] = {
+            fileName: state.documents[k].fileName,
+            mimeType: state.documents[k].mimeType,
+            base64Data: state.documents[k].base64Data
+          };
+        }
+      });
+
+      return {
+        fullName: document.getElementById('fullName').value.trim(),
+        fatherName: document.getElementById('fatherName').value.trim(),
+        motherName: document.getElementById('motherName').value.trim(),
+        dateOfBirth: document.getElementById('dateOfBirth').value,
+        gender: document.getElementById('gender').value,
+        whatsappNumber: document.getElementById('whatsappNumber').value.trim(),
+        alternativeContact: document.getElementById('alternativeContact').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        nationality: document.getElementById('nationality').value.trim(),
+        nidPassportInfo: document.getElementById('nidPassportInfo').value.trim(),
+        presentAddress: document.getElementById('presentAddress').value.trim(),
+        permanentAddress: document.getElementById('permanentAddress').value.trim(),
+        district: document.getElementById('district').value.trim(),
+        upazilaThana: document.getElementById('upazilaThana').value.trim(),
+        division: document.getElementById('division').value,
+        country: document.getElementById('country').value.trim(),
+        educations: state.educations,
+        professionalStatus: document.getElementById('professionalStatus').value,
+        organization: document.getElementById('organization').value.trim(),
+        designation: document.getElementById('designation').value.trim(),
+        professionalField: document.getElementById('professionalField').value.trim(),
+        workplaceAddress: document.getElementById('workplaceAddress').value.trim(),
+        documents: docsPayload,
+        reasonToJoin: document.getElementById('reasonToJoin').value.trim(),
+        areasOfInterest: document.getElementById('areasOfInterest').value.trim(),
+        referredBy: document.getElementById('referredBy').value.trim(),
+        additionalComments: document.getElementById('additionalComments').value.trim(),
+        consentGiven: document.getElementById('consentGiven').checked
+      };
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      if (state.isSubmitting) return;
+
+      // Validate critical steps (0, 2, 5)
+      if (!validateStep(0)) {
+        goToStep(0);
+        showToast(t('toastFixErrors'), 'error');
+        return;
+      }
+      if (!validateStep(2)) {
+        goToStep(2);
+        showToast(t('toastFixErrors'), 'error');
+        return;
+      }
+      if (!validateStep(5)) {
+        goToStep(5);
+        showToast(t('toastFixErrors'), 'error');
+        return;
+      }
+
+      const submitBtn = document.getElementById('submitFormBtn');
+      const submitText = document.getElementById('submitBtnText');
+      state.isSubmitting = true;
+      submitBtn.disabled = true;
+      submitText.innerHTML = '<span class="spinner"></span> ' + escapeHtml(t('submittingText'));
+
+      const payload = collectRegistrationPayload();
+      callServer('submitRegistration', payload)
+        .then(function (res) {
+          if (res && res.success) {
+            document.getElementById('registrationForm').classList.add('hidden');
+            document.getElementById('progressCard').classList.add('hidden');
+            document.getElementById('submittedRegId').textContent = res.registrationId;
+            document.getElementById('successScreen').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (res && res.errorCode === 'DUPLICATE_WHATSAPP') {
+            state.phoneDuplicateError = true;
+            setFieldError('whatsappNumber', 'DUPLICATE_WHATSAPP');
+            goToStep(0);
+            showToast(t('err_DUPLICATE_WHATSAPP'), 'error');
+          } else if (res && Array.isArray(res.errors) && res.errors.length > 0) {
+            const firstErr = res.errors[0];
+            setFieldError(firstErr.field, firstErr.code);
+            showToast(t('err_' + firstErr.code) || t('toastFixErrors'), 'error');
+            if (['fullName', 'whatsappNumber', 'alternativeContact', 'email', 'dateOfBirth'].includes(firstErr.field)) {
+              goToStep(0);
+            } else if (firstErr.field === 'educations') {
+              goToStep(2);
+            } else if (['profilePhoto', 'nidPassport', 'educationalCertificate', 'professionalId'].includes(firstErr.field)) {
+              goToStep(4);
+            }
+          } else {
+            showToast(t('err_' + ((res && res.errorCode) || 'SERVER_ERROR')), 'error');
+          }
+        })
+        .catch(function (err) {
+          showToast(err.message || t('err_SERVER_ERROR'), 'error');
+        })
+        .finally(function () {
+          state.isSubmitting = false;
+          submitBtn.disabled = false;
+          submitText.textContent = t('btnSubmit');
+        });
+    }
+
+    function resetRegistrationForm() {
+      document.getElementById('registrationForm').reset();
+      document.getElementById('country').value = 'Bangladesh';
+      state.educations = [createEmptyEducation()];
+      state.documents = { profilePhoto: null, nidPassport: null, educationalCertificate: null, professionalId: null };
+      state.activeErrors = {};
+      state.phoneDuplicateError = false;
+      document.getElementById('whatsappStatusPill').classList.add('hidden');
+      document.querySelectorAll('.field-error').forEach(function (el) { el.classList.remove('visible'); el.textContent = ''; });
+      document.querySelectorAll('.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
+
+      renderEducationList();
+      renderInterestChips();
+      renderAllDocumentPreviews();
+      document.getElementById('successScreen').classList.add('hidden');
+      document.getElementById('progressCard').classList.remove('hidden');
+      document.getElementById('registrationForm').classList.remove('hidden');
+      goToStep(0);
+    }
+
+    // ==================== MODALS & STATUS LOOKUP ====================
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function handleStatusLookup(e) {
+      e.preventDefault();
+      const regId = document.getElementById('lookupRegId').value.trim();
+      const phone = document.getElementById('lookupWhatsapp').value.trim();
+      const errEl = document.getElementById('err_statusLookup');
+      const resultEl = document.getElementById('statusLookupResult');
+      const btn = document.getElementById('lookupSubmitBtn');
+
+      errEl.classList.remove('visible');
+      resultEl.classList.add('hidden');
+      btn.disabled = true;
+
+      callServer('checkRegistrationStatus', regId, phone)
+        .then(function (res) {
+          if (res && res.found) {
+            const statusClass = 'status-' + escapeHtml(res.status);
+            resultEl.innerHTML =
+              '<div class="detail-grid" style="margin-bottom:0;">' +
+                '<div class="detail-item"><label>' + escapeHtml(t('statusResultApplicant')) + '</label><div>' + escapeHtml(res.applicantHint) + '</div></div>' +
+                '<div class="detail-item"><label>' + escapeHtml(t('statusResultStatus')) + '</label><div><span class="status-badge ' + statusClass + '">' + escapeHtml(res.status) + '</span></div></div>' +
+                '<div class="detail-item"><label>' + escapeHtml(t('statusResultSubmitted')) + '</label><div>' + escapeHtml(formatDateDisplay(res.submittedAt)) + '</div></div>' +
+                '<div class="detail-item"><label>' + escapeHtml(t('statusResultReviewed')) + '</label><div>' + escapeHtml(res.reviewedAt ? formatDateDisplay(res.reviewedAt) : '—') + '</div></div>' +
+              '</div>';
+            resultEl.classList.remove('hidden');
+          } else {
+            errEl.textContent = t('err_' + ((res && res.errorCode) || 'RECORD_NOT_FOUND'));
+            errEl.classList.add('visible');
+          }
+        })
+        .catch(function (err) {
+          errEl.textContent = err.message || t('err_SERVER_ERROR');
+          errEl.classList.add('visible');
+        })
+        .finally(function () {
+          btn.disabled = false;
+        });
+    }
+
+    function formatDateDisplay(isoStr) {
+      if (!isoStr) return '—';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return isoStr;
+      return d.toLocaleString(state.lang === 'bn' ? 'bn-BD' : 'en-GB', {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    // ==================== ADMIN AUTH & DASHBOARD ====================
+    function verifyOrPromptAdmin() {
+      callServer('adminVerifySession', state.adminToken)
+        .then(function (res) {
+          if (res && res.authorized) {
+            state.adminToken = res.token;
+            state.adminLabel = res.adminLabel || 'Administrator';
+            if (res.token !== 'GOOGLE_SSO') {
+              sessionStorage.setItem('wcm_admin_token', res.token);
+            }
+            showAuthenticatedDashboard();
+          } else {
+            showAdminLoginGate();
+          }
+        })
+        .catch(function () {
+          showAdminLoginGate();
+        });
+    }
+
+    function showAdminLoginGate() {
+      document.getElementById('adminDashboardWrap').classList.add('hidden');
+      document.getElementById('adminLoginCard').classList.remove('hidden');
+    }
+
+    function showAuthenticatedDashboard() {
+      document.getElementById('adminLoginCard').classList.add('hidden');
+      document.getElementById('adminDashboardWrap').classList.remove('hidden');
+      document.getElementById('adminSessionLabel').textContent = state.adminLabel;
+      loadAdminRegistrations();
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const name = document.getElementById('adminNameInput').value.trim();
+      const pass = document.getElementById('adminPasscodeInput').value;
+      const errEl = document.getElementById('err_adminLogin');
+      const btn = document.getElementById('adminSignInBtn');
+
+      errEl.classList.remove('visible');
+      btn.disabled = true;
+
+      callServer('adminLogin', name, pass)
+        .then(function (res) {
+          if (res && res.success) {
+            state.adminToken = res.token;
+            state.adminLabel = res.adminLabel;
+            sessionStorage.setItem('wcm_admin_token', res.token);
+            document.getElementById('adminPasscodeInput').value = '';
+            showAuthenticatedDashboard();
+          } else {
+            errEl.textContent = t('err_' + ((res && res.errorCode) || 'INVALID_CREDENTIALS'));
+            errEl.classList.add('visible');
+          }
+        })
+        .catch(function (err) {
+          errEl.textContent = err.message || t('err_SERVER_ERROR');
+          errEl.classList.add('visible');
+        })
+        .finally(function () {
+          btn.disabled = false;
+        });
+    }
+
+    function handleAdminLogout() {
+      const tok = state.adminToken;
+      state.adminToken = '';
+      state.adminRecords = [];
+      sessionStorage.removeItem('wcm_admin_token');
+      callServer('adminLogout', tok).catch(function () {});
+      showAdminLoginGate();
+    }
+
+    function loadAdminRegistrations() {
+      callServer('adminListRegistrations', state.adminToken)
+        .then(function (res) {
+          if (!res || !res.success) {
+            if (res && res.errorCode === 'UNAUTHORIZED') {
+              showToast(t('err_UNAUTHORIZED'), 'error');
+              handleAdminLogout();
+              return;
+            }
+            showToast(t('err_SERVER_ERROR'), 'error');
+            return;
+          }
+          state.adminRecords = res.records || [];
+          updateAdminStats();
+          renderAdminTable();
+        })
+        .catch(function (err) {
+          showToast(err.message || t('err_SERVER_ERROR'), 'error');
+        });
+    }
+
+    function updateAdminStats() {
+      const all = state.adminRecords;
+      let pending = 0, approved = 0, rejected = 0;
+      all.forEach(function (r) {
+        if (r.status === 'Approved') approved++;
+        else if (r.status === 'Rejected') rejected++;
+        else pending++;
+      });
+      document.getElementById('statTotalVal').textContent = String(all.length);
+      document.getElementById('statPendingVal').textContent = String(pending);
+      document.getElementById('statApprovedVal').textContent = String(approved);
+      document.getElementById('statRejectedVal').textContent = String(rejected);
+    }
+
+    function getFilteredAdminRecords() {
+      const q = document.getElementById('adminSearchInput').value.trim().toLowerCase();
+      const edu = document.getElementById('adminFilterEdu').value;
+      const prof = document.getElementById('adminFilterProf').value;
+      const status = document.getElementById('adminFilterStatus').value;
+
+      return state.adminRecords.filter(function (rec) {
+        if (status && rec.status !== status) return false;
+        if (prof && rec.professionalStatus !== prof) return false;
+        if (edu) {
+          const matchesEdu = rec.highestEducationLevel === edu ||
+            (rec.educations || []).some(function (e) { return e.level === edu; });
+          if (!matchesEdu) return false;
+        }
+        if (q) {
+          const hay = [
+            rec.registrationId,
+            rec.fullName,
+            rec.whatsappNumber,
+            rec.normalizedWhatsApp,
+            rec.email,
+            rec.district,
+            rec.organization
+          ].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderAdminTable() {
+      const tbody = document.getElementById('adminTableBody');
+      const emptyEl = document.getElementById('adminEmptyState');
+      const records = getFilteredAdminRecords();
+
+      tbody.innerHTML = '';
+      if (records.length === 0) {
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      records.forEach(function (rec) {
+        const tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td class="mono">' + escapeHtml(rec.registrationId) + '</td>' +
+          '<td>' +
+            '<div style="font-weight:700;">' + escapeHtml(rec.fullName) + '</div>' +
+            '<div style="font-size:0.78rem;color:var(--text-muted);">' + escapeHtml(rec.normalizedWhatsApp || rec.whatsappNumber) + '</div>' +
+          '</td>' +
+          '<td>' + escapeHtml(rec.highestEducationLevel || '—') + '</td>' +
+          '<td>' +
+            '<div>' + escapeHtml(rec.professionalStatus || '—') + '</div>' +
+            '<div style="font-size:0.76rem;color:var(--text-muted);">' + escapeHtml(rec.organization || '') + '</div>' +
+          '</td>' +
+          '<td><span class="status-badge status-' + escapeHtml(rec.status) + '">' + escapeHtml(rec.status) + '</span></td>' +
+          '<td style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;">' + escapeHtml(formatDateDisplay(rec.submittedAt)) + '</td>' +
+          '<td><button type="button" class="btn btn-secondary btn-sm" data-inspect-id="' + escapeHtml(rec.registrationId) + '">' + escapeHtml(t('btnInspect')) + '</button></td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openAdminDetailModal(regId) {
+      const rec = state.adminRecords.find(function (r) { return r.registrationId === regId; });
+      if (!rec) return;
+
+      state.selectedRecordId = regId;
+      document.getElementById('detailRegIdBadge').textContent = rec.registrationId;
+
+      const eduRowsHtml = (rec.educations && rec.educations.length > 0)
+        ? rec.educations.map(function (ed, i) {
+            return '<div style="padding:0.65rem 0.85rem;border-radius:10px;background:var(--bg-surface-alt);border:1px solid var(--border-subtle);margin-bottom:0.5rem;">' +
+              '<strong>#' + (i + 1) + ' ' + escapeHtml(ed.level || '—') + '</strong> — ' + escapeHtml(ed.institution || '—') +
+              '<div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.2rem;">' +
+                [ed.boardUniversity, ed.department, ed.passingYear, ed.result].filter(Boolean).map(escapeHtml).join(' • ') +
+              '</div></div>';
+          }).join('')
+        : '<div style="color:var(--text-muted);">—</div>';
+
+      const docItems = [
+        { key: 'profilePhoto', label: t('docProfilePhoto'), id: rec.documents && rec.documents.profilePhoto },
+        { key: 'nidPassport', label: t('docNidPassport'), id: rec.documents && rec.documents.nidPassport },
+        { key: 'educationalCertificate', label: t('docEduCert'), id: rec.documents && rec.documents.educationalCertificate },
+        { key: 'professionalId', label: t('docProfId'), id: rec.documents && rec.documents.professionalId }
+      ].filter(function (d) { return Boolean(d.id); });
+
+      const docsHtml = docItems.length > 0
+        ? '<div style="display:flex;flex-wrap:wrap;gap:0.65rem;">' +
+          docItems.map(function (d) {
+            return '<button type="button" class="btn btn-secondary btn-sm" data-preview-doc="' + escapeHtml(d.id) + '" data-preview-title="' + escapeHtml(d.label) + '">' +
+              escapeHtml(d.label) + ' — ' + escapeHtml(t('btnViewDocument')) +
+            '</button>';
+          }).join('') +
+          '</div>'
+        : '<div style="color:var(--text-muted);">' + escapeHtml(t('noDocumentsUploaded')) + '</div>';
+
+      const body = document.getElementById('adminDetailBody');
+      body.innerHTML =
+        '<h4 style="margin:0 0 0.65rem;color:var(--accent);">' + escapeHtml(t('detailPersonal')) + '</h4>' +
+        '<div class="detail-grid">' +
+          detailItem(t('lblFullName'), rec.fullName) +
+          detailItem(t('lblWhatsapp'), rec.normalizedWhatsApp || rec.whatsappNumber) +
+          detailItem(t('lblFatherName'), rec.fatherName) +
+          detailItem(t('lblMotherName'), rec.motherName) +
+          detailItem(t('lblDob'), rec.dateOfBirth) +
+          detailItem(t('lblGender'), rec.gender) +
+          detailItem(t('lblAltContact'), rec.alternativeContact) +
+          detailItem(t('lblEmail'), rec.email) +
+          detailItem(t('lblNationality'), rec.nationality) +
+          detailItem(t('lblNidInfo'), rec.nidPassportInfo) +
+        '</div>' +
+        '<h4 style="margin:1rem 0 0.65rem;color:var(--accent);">' + escapeHtml(t('detailAddress')) + '</h4>' +
+        '<div class="detail-grid">' +
+          detailItem(t('lblPresentAddress'), rec.presentAddress) +
+          detailItem(t('lblPermanentAddress'), rec.permanentAddress) +
+          detailItem(t('lblDistrict'), rec.district) +
+          detailItem(t('lblUpazila'), rec.upazilaThana) +
+          detailItem(t('lblDivision'), rec.division) +
+          detailItem(t('lblCountry'), rec.country) +
+        '</div>' +
+        '<h4 style="margin:1rem 0 0.65rem;color:var(--accent);">' + escapeHtml(t('detailEducation')) + '</h4>' +
+        eduRowsHtml +
+        '<h4 style="margin:1rem 0 0.65rem;color:var(--accent);">' + escapeHtml(t('detailProfession')) + '</h4>' +
+        '<div class="detail-grid">' +
+          detailItem(t('lblProfStatus'), rec.professionalStatus) +
+          detailItem(t('lblOrganization'), rec.organization) +
+          detailItem(t('lblDesignation'), rec.designation) +
+          detailItem(t('lblProfField'), rec.professionalField) +
+          detailItem(t('lblWorkplaceAddr'), rec.workplaceAddress) +
+        '</div>' +
+        '<h4 style="margin:1rem 0 0.65rem;color:var(--accent);">' + escapeHtml(t('detailAdditional')) + '</h4>' +
+        '<div class="detail-grid">' +
+          detailItem(t('lblReasonJoin'), rec.reasonToJoin) +
+          detailItem(t('lblInterests'), rec.areasOfInterest) +
+          detailItem(t('lblReferredBy'), rec.referredBy) +
+          detailItem(t('lblComments'), rec.additionalComments) +
+        '</div>' +
+        '<h4 style="margin:1rem 0 0.65rem;color:var(--accent);">' + escapeHtml(t('detailDocuments')) + '</h4>' +
+        docsHtml +
+        '<hr style="border:none;border-top:1px solid var(--border-subtle);margin:1.25rem 0;" />' +
+        '<div class="form-grid">' +
+          '<div class="field-group">' +
+            '<label class="field-label" for="adminDecisionSelect">' + escapeHtml(t('lblDecisionStatus')) + '</label>' +
+            '<select class="field-select" id="adminDecisionSelect">' +
+              '<option value="Pending"' + (rec.status === 'Pending' ? ' selected' : '') + '>' + escapeHtml(t('statusPending')) + '</option>' +
+              '<option value="Approved"' + (rec.status === 'Approved' ? ' selected' : '') + '>' + escapeHtml(t('statusApproved')) + '</option>' +
+              '<option value="Rejected"' + (rec.status === 'Rejected' ? ' selected' : '') + '>' + escapeHtml(t('statusRejected')) + '</option>' +
+            '</select>' +
+          '</div>' +
+          '<div class="field-group col-span-2">' +
+            '<label class="field-label" for="adminNotesInput">' + escapeHtml(t('lblAdminNotes')) + '</label>' +
+            '<textarea class="field-textarea" id="adminNotesInput" placeholder="' + escapeHtml(t('phAdminNotes')) + '">' + escapeHtml(rec.adminNotes || '') + '</textarea>' +
+          '</div>' +
+        '</div>';
+
+      openModal('adminDetailModal');
+    }
+
+    function detailItem(label, val) {
+      return '<div class="detail-item"><label>' + escapeHtml(label) + '</label><div>' + escapeHtml(val || '—') + '</div></div>';
+    }
+
+    function handleAdminPreviewDocument(fileId, docTitle) {
+      const body = document.getElementById('docPreviewBody');
+      const dlLink = document.getElementById('docDownloadLink');
+      document.getElementById('docPreviewTitle').textContent = docTitle;
+      body.innerHTML = '<div style="padding:2rem;"><span class="spinner"></span></div>';
+      dlLink.classList.add('hidden');
+      openModal('docPreviewModal');
+
+      callServer('adminGetDocument', state.adminToken, state.selectedRecordId, fileId)
+        .then(function (res) {
+          if (!res || !res.success) {
+            body.innerHTML = '<p style="color:var(--danger);">' + escapeHtml(t('err_' + ((res && res.errorCode) || 'SERVER_ERROR'))) + '</p>';
+            return;
+          }
+          const dataUri = 'data:' + res.mimeType + ';base64,' + res.base64Data;
+          dlLink.href = dataUri;
+          dlLink.setAttribute('download', res.fileName);
+          dlLink.classList.remove('hidden');
+
+          if (res.mimeType === 'application/pdf') {
+            body.innerHTML = '<iframe class="doc-preview-frame" style="height:60vh;" src="' + dataUri + '"></iframe>';
+          } else {
+            body.innerHTML = '<img class="doc-preview-frame" src="' + dataUri + '" alt="' + escapeHtml(res.fileName) + '" />';
+          }
+        })
+        .catch(function (err) {
+          body.innerHTML = '<p style="color:var(--danger);">' + escapeHtml(err.message || t('err_SERVER_ERROR')) + '</p>';
+        });
+    }
+
+    function handleSaveAdminDecision() {
+      const status = document.getElementById('adminDecisionSelect').value;
+      const notes = document.getElementById('adminNotesInput').value;
+      const btn = document.getElementById('adminSaveDecisionBtn');
+      btn.disabled = true;
+
+      callServer('adminUpdateRegistration', state.adminToken, state.selectedRecordId, status, notes)
+        .then(function (res) {
+          if (!res || !res.success) {
+            if (res && res.errorCode === 'UNAUTHORIZED') {
+              closeModal('adminDetailModal');
+              handleAdminLogout();
+            }
+            showToast(t('err_' + ((res && res.errorCode) || 'SERVER_ERROR')), 'error');
+            return;
+          }
+          const rec = state.adminRecords.find(function (r) { return r.registrationId === state.selectedRecordId; });
+          if (rec) {
+            rec.status = res.status;
+            rec.adminNotes = res.adminNotes;
+            rec.reviewedBy = res.reviewedBy;
+            rec.reviewedAt = res.reviewedAt;
+          }
+          updateAdminStats();
+          renderAdminTable();
+          closeModal('adminDetailModal');
+          showToast(t('toastSavedSuccess'));
+        })
+        .catch(function (err) {
+          showToast(err.message || t('err_SERVER_ERROR'), 'error');
+        })
+        .finally(function () {
+          btn.disabled = false;
+        });
+    }
+
+    function handleDeleteAdminRecord() {
+      if (!window.confirm(t('confirmDeleteRecord'))) return;
+      const btn = document.getElementById('adminDeleteBtn');
+      btn.disabled = true;
+
+      callServer('adminDeleteRegistration', state.adminToken, state.selectedRecordId)
+        .then(function (res) {
+          if (!res || !res.success) {
+            showToast(t('err_' + ((res && res.errorCode) || 'SERVER_ERROR')), 'error');
+            return;
+          }
+          state.adminRecords = state.adminRecords.filter(function (r) { return r.registrationId !== state.selectedRecordId; });
+          updateAdminStats();
+          renderAdminTable();
+          closeModal('adminDetailModal');
+          showToast(t('toastDeletedSuccess'));
+        })
+        .catch(function (err) {
+          showToast(err.message || t('err_SERVER_ERROR'), 'error');
+        })
+        .finally(function () {
+          btn.disabled = false;
+        });
+    }
+
+    function handleAdminExportCsv() {
+      const filters = {
+        search: document.getElementById('adminSearchInput').value.trim(),
+        education: document.getElementById('adminFilterEdu').value,
+        professionalStatus: document.getElementById('adminFilterProf').value,
+        status: document.getElementById('adminFilterStatus').value
+      };
+
+      const btn = document.getElementById('adminExportCsvBtn');
+      btn.disabled = true;
+      callServer('adminExportCsv', state.adminToken, filters)
+        .then(function (res) {
+          if (!res || !res.success) {
+            showToast(t('err_' + ((res && res.errorCode) || 'SERVER_ERROR')), 'error');
+            return;
+          }
+          const blob = new Blob(['\uFEFF' + res.csvContent], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = res.fileName || 'registrations.csv';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast(t('toastCsvExported'));
+        })
+        .catch(function (err) {
+          showToast(err.message || t('err_SERVER_ERROR'), 'error');
+        })
+        .finally(function () {
+          btn.disabled = false;
+        });
+    }
+
+    // ==================== EVENT BINDINGS & INIT ====================
+    function bindEvents() {
+      document.getElementById('langEnBtn').addEventListener('click', function () { applyLanguage('en'); });
+      document.getElementById('langBnBtn').addEventListener('click', function () { applyLanguage('bn'); });
+      document.getElementById('themeToggleBtn').addEventListener('click', function () {
+        applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+      });
+
+      document.getElementById('brandHomeBtn').addEventListener('click', function () { switchView('register'); });
+      document.getElementById('toggleViewBtn').addEventListener('click', function () {
+        switchView(state.view === 'admin' ? 'register' : 'admin');
+      });
+
+      // Stepper
+      document.querySelectorAll('.step-pill').forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          goToStep(Number(pill.getAttribute('data-step')));
+        });
+      });
+
+      document.getElementById('prevStepBtn').addEventListener('click', function () {
+        goToStep(state.currentStep - 1);
+      });
+
+      document.getElementById('nextStepBtn').addEventListener('click', function () {
+        if (!validateStep(state.currentStep)) {
+          showToast(t('toastFixErrors'), 'error');
+          return;
+        }
+        goToStep(state.currentStep + 1);
+      });
+
+      // Form input progress tracking & live validation
+      const formEl = document.getElementById('registrationForm');
+      formEl.addEventListener('input', function (e) {
+        updateProgressBar();
+        if (e.target && e.target.id === 'whatsappNumber') {
+          scheduleLivePhoneCheck();
+        }
+        if (e.target && e.target.id === 'areasOfInterest') {
+          renderInterestChips();
+        }
+      });
+
+      formEl.addEventListener('change', function (e) {
+        updateProgressBar();
+        if (e.target && e.target.id === 'consentGiven' && e.target.checked) {
+          setFieldError('consentGiven', '');
+        }
+      });
+
+      formEl.addEventListener('submit', handleFormSubmit);
+
+      // Same as Present Address
+      document.getElementById('sameAsPresentCheck').addEventListener('change', function (e) {
+        const perm = document.getElementById('permanentAddress');
+        const pres = document.getElementById('presentAddress');
+        if (e.target.checked) {
+          perm.value = pres.value;
+          perm.readOnly = true;
+        } else {
+          perm.readOnly = false;
+        }
+        updateProgressBar();
+      });
+
+      document.getElementById('presentAddress').addEventListener('input', function () {
+        if (document.getElementById('sameAsPresentCheck').checked) {
+          document.getElementById('permanentAddress').value = this.value;
+        }
+      });
+
+      // Education repeater events
+      document.getElementById('addEducationBtn').addEventListener('click', function () {
+        if (state.educations.length >= 10) return;
+        state.educations.push(createEmptyEducation());
+        renderEducationList();
+        updateProgressBar();
+      });
+
+      document.getElementById('educationList').addEventListener('input', function (e) {
+        const idx = e.target.getAttribute('data-edu-idx');
+        const field = e.target.getAttribute('data-edu-field');
+        if (idx !== null && field) {
+          state.educations[Number(idx)][field] = e.target.value;
+          updateProgressBar();
+        }
+      });
+
+      document.getElementById('educationList').addEventListener('change', function (e) {
+        const idx = e.target.getAttribute('data-edu-idx');
+        const field = e.target.getAttribute('data-edu-field');
+        if (idx !== null && field) {
+          state.educations[Number(idx)][field] = e.target.value;
+          updateProgressBar();
+        }
+      });
+
+      document.getElementById('educationList').addEventListener('click', function (e) {
+        const removeIdx = e.target.getAttribute('data-remove-edu');
+        if (removeIdx !== null && state.educations.length > 1) {
+          state.educations.splice(Number(removeIdx), 1);
+          renderEducationList();
+          updateProgressBar();
+        }
+      });
+
+      // Document uploads & drag/drop
+      ['profilePhoto', 'nidPassport', 'educationalCertificate', 'professionalId'].forEach(function (fieldName) {
+        const input = document.getElementById('file_' + fieldName);
+        const card = document.querySelector('.upload-card[data-doc-field="' + fieldName + '"]');
+
+        input.addEventListener('change', function () {
+          if (this.files && this.files[0]) {
+            handleFileSelection(fieldName, this.files[0]);
+            this.value = '';
+          }
+        });
+
+        card.addEventListener('dragover', function (ev) {
+          ev.preventDefault();
+          card.classList.add('dragover');
+        });
+        card.addEventListener('dragleave', function () {
+          card.classList.remove('dragover');
+        });
+        card.addEventListener('drop', function (ev) {
+          ev.preventDefault();
+          card.classList.remove('dragover');
+          if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]) {
+            handleFileSelection(fieldName, ev.dataTransfer.files[0]);
+          }
+        });
+      });
+
+      document.addEventListener('click', function (e) {
+        const clearField = e.target.getAttribute('data-clear-doc');
+        if (clearField) {
+          state.documents[clearField] = null;
+          setFieldError(clearField, '');
+          renderDocumentPreview(clearField);
+          updateProgressBar();
+        }
+
+        const closeId = e.target.getAttribute('data-close-modal');
+        if (closeId) closeModal(closeId);
+
+        const inspectId = e.target.getAttribute('data-inspect-id');
+        if (inspectId) openAdminDetailModal(inspectId);
+
+        const previewDocId = e.target.getAttribute('data-preview-doc');
+        if (previewDocId) {
+          handleAdminPreviewDocument(previewDocId, e.target.getAttribute('data-preview-title') || 'Document');
+        }
+      });
+
+      // Backdrop click closes modal
+      document.querySelectorAll('.modal-backdrop').forEach(function (backdrop) {
+        backdrop.addEventListener('click', function (e) {
+          if (e.target === backdrop) backdrop.classList.add('hidden');
+        });
+      });
+
+      // Success Screen Buttons
+      document.getElementById('copyRegIdBtn').addEventListener('click', function () {
+        const idText = document.getElementById('submittedRegId').textContent;
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(idText).then(function () {
+            showToast(t('copiedToast'));
+          });
+        }
+      });
+      document.getElementById('newRegistrationBtn').addEventListener('click', resetRegistrationForm);
+      document.getElementById('successCheckStatusBtn').addEventListener('click', function () {
+        document.getElementById('lookupRegId').value = document.getElementById('submittedRegId').textContent;
+        openModal('statusModal');
+      });
+
+      // Modals
+      document.getElementById('openPrivacyModalBtn').addEventListener('click', function () { openModal('privacyModal'); });
+      document.getElementById('openStatusModalBtn').addEventListener('click', function () { openModal('statusModal'); });
+      document.getElementById('statusLookupForm').addEventListener('submit', handleStatusLookup);
+
+      // Admin actions
+      document.getElementById('adminLoginForm').addEventListener('submit', handleAdminLogin);
+      document.getElementById('adminLogoutBtn').addEventListener('click', handleAdminLogout);
+      document.getElementById('adminRefreshBtn').addEventListener('click', loadAdminRegistrations);
+      document.getElementById('adminExportCsvBtn').addEventListener('click', handleAdminExportCsv);
+      document.getElementById('adminSaveDecisionBtn').addEventListener('click', handleSaveAdminDecision);
+      document.getElementById('adminDeleteBtn').addEventListener('click', handleDeleteAdminRecord);
+
+      ['adminSearchInput', 'adminFilterEdu', 'adminFilterProf', 'adminFilterStatus'].forEach(function (id) {
+        const el = document.getElementById(id);
+        el.addEventListener('input', renderAdminTable);
+        el.addEventListener('change', renderAdminTable);
+      });
+    }
+
+    function init() {
+      applyTheme(state.theme);
+      applyLanguage(state.lang);
+      bindEvents();
+      goToStep(0);
+      updateProgressBar();
+      if (state.view === 'admin') {
+        switchView('admin');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  })();
+</script>
+

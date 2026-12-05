@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp Community Membership Portal | SOJIB ROY</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <script>
+    window.PORTAL_BOOT = {
+      initialView: "<?= initialView ?>",
+      privacyContactEmail: "<?= privacyContactEmail ?>"
+    };
+  </script>
+
+  <!-- Sticky Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" id="brandHomeBtn" role="button" tabindex="0">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 data-i18n="appTitle">WhatsApp Community Portal</h1>
+          <span data-i18n="appSubtitle">Membership Registration &amp; Verification</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="openStatusModalBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span data-i18n="navStatusBtn">Check Status</span>
+        </button>
+
+        <button type="button" class="btn btn-secondary btn-sm" id="toggleViewBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span id="toggleViewLabel" data-i18n="navAdminBtn">Admin Portal</span>
+        </button>
+
+        <!-- Language Switcher -->
+        <div class="segmented-toggle" role="group" aria-label="Language switcher">
+          <button type="button" id="langEnBtn" class="active" data-lang="en">English 🇬🇧</button>
+          <button type="button" id="langBnBtn" data-lang="bn">বাংলা 🇧🇩</button>
+        </div>
+
+        <!-- Theme Switcher -->
+        <button type="button" class="icon-btn" id="themeToggleBtn" title="Switch Theme" aria-label="Toggle theme">
+          <svg id="themeIconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg id="themeIconSun" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container" id="mainContainer">
+    <!-- ==================== REGISTRATION VIEW ==================== -->
+    <section id="registrationView">
+      <!-- Hero Banner -->
+      <div class="portal-hero">
+        <div class="hero-badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span data-i18n="heroBadge">Official Community Verification</span>
+        </div>
+        <h2 data-i18n="heroTitle">WhatsApp Community Membership Registration</h2>
+        <p data-i18n="heroDesc">Complete the verified membership application below. All submitted details and optional documents are stored privately and reviewed exclusively by authorized community administrators.</p>
+      </div>
+
+      <!-- Progress Card & Stepper -->
+      <div class="progress-card" id="progressCard">
+        <div class="progress-header">
+          <span class="progress-title" data-i18n="progressLabel">Registration Completion</span>
+          <span class="progress-pct" id="progressPctBadge">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="stepper" id="stepperBar">
+          <button type="button" class="step-pill active" data-step="0">
+            <span class="step-num">A</span>
+            <span class="step-label" data-i18n="stepShort1">Personal</span>
+          </button>
+          <button type="button" class="step-pill" data-step="1">
+            <span class="step-num">B</span>
+            <span class="step-label" data-i18n="stepShort2">Address</span>
+          </button>
+          <button type="button" class="step-pill" data-step="2">
+            <span class="step-num">C</span>
+            <span class="step-label" data-i18n="stepShort3">Education</span>
+          </button>
+          <button type="button" class="step-pill" data-step="3">
+            <span class="step-num">D</span>
+            <span class="step-label" data-i18n="stepShort4">Profession</span>
+          </button>
+          <button type="button" class="step-pill" data-step="4">
+            <span class="step-num">E</span>
+            <span class="step-label" data-i18n="stepShort5">Documents</span>
+          </button>
+          <button type="button" class="step-pill" data-step="5">
+            <span class="step-num">F</span>
+            <span class="step-label" data-i18n="stepShort6">Additional</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Multi-Step Registration Form -->
+      <form id="registrationForm" novalidate>
+        <!-- STEP 0: Section A - Personal Information -->
+        <div class="form-card step-panel" data-step="0">
+          <div class="section-head">
+            <div class="section-head-left">
+              <div class="section-icon">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </div>
+              <div>
+                <h3 data-i18n="secATitle">Section A: Personal Information</h3>
+                <p data-i18n="secADesc">Provide your accurate identity and primary WhatsApp contact details.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field-group col-span-2">
+              <label class="field-label" for="fullName">
+                <span data-i18n="lblFullName">Full Name</span>
+                <span class="req-star">*</span>
+              </label>
+              <input class="field-input" type="text" id="fullName" name="fullName" required maxlength="120" data-i18n-placeholder="phFullName" placeholder="e.g., Tanvir Ahmed" />
+              <div class="field-error" id="err_fullName"></div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="fatherName" data-i18n="lblFatherName">Father's Name</label>
+              <input class="field-input" type="text" id="fatherName" name="fatherName" maxlength="120" data-i18n-placeholder="phFatherName" placeholder="Enter father's full name" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="motherName" data-i18n="lblMotherName">Mother's Name</label>
+              <input class="field-input" type="text" id="motherName" name="motherName" maxlength="120" data-i18n-placeholder="phMotherName" placeholder="Enter mother's full name" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="dateOfBirth" data-i18n="lblDob">Date of Birth</label>
+              <input class="field-input" type="date" id="dateOfBirth" name="dateOfBirth" />
+              <div class="field-error" id="err_dateOfBirth"></div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="gender" data-i18n="lblGender">Gender</label>
+              <select class="field-select" id="gender" name="gender">
+                <option value="" data-i18n="optSelect">Select an option</option>
+                <option value="Male" data-i18n="optGenderMale">Male</option>
+                <option value="Female" data-i18n="optGenderFemale">Female</option>
+                <option value="Other" data-i18n="optGenderOther">Other</option>
+                <option value="Prefer not to say" data-i18n="optGenderPreferNot">Prefer not to say</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="whatsappNumber">
+                <span data-i18n="lblWhatsapp">Valid WhatsApp Number</span>
+                <span class="req-star">*</span>
+              </label>
+              <input class="field-input" type="tel" id="whatsappNumber" name="whatsappNumber" required maxlength="32" data-i18n-placeholder="phWhatsapp" placeholder="e.g., +8801712345678 or 01712345678" />
+              <div class="field-hint" data-i18n="hintWhatsapp">Bangladesh (+8801XXXXXXXXX / 01XXXXXXXXX) or international format (+CodeNumber). Duplicate registrations are prevented.</div>
+              <div class="field-status-pill hidden" id="whatsappStatusPill"></div>
+              <div class="field-error" id="err_whatsappNumber"></div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="alternativeContact">
+                <span data-i18n="lblAltContact">Alternative Contact Number</span>
+                <span class="opt-tag" data-i18n="optionalBadge">Optional</span>
+              </label>
+              <input class="field-input" type="tel" id="alternativeContact" name="alternativeContact" maxlength="32" data-i18n-placeholder="phAltContact" placeholder="Optional backup phone number" />
+              <div class="field-error" id="err_alternativeContact"></div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="email" data-i18n="lblEmail">Email Address</label>
+              <input class="field-input" type="email" id="email" name="email" maxlength="254" data-i18n-placeholder="phEmail" placeholder="name@example.com" />
+              <div class="field-error" id="err_email"></div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="nationality" data-i18n="lblNationality">Nationality</label>
+              <input class="field-input" type="text" id="nationality" name="nationality" maxlength="80" data-i18n-placeholder="phNationality" placeholder="e.g., Bangladeshi" />
+            </div>
+
+            <div class="field-group col-span-2">
+              <label class="field-label" for="nidPassportInfo">
+                <span data-i18n="lblNidInfo">NID / Passport Information</span>
+                <span class="opt-tag" data-i18n="optionalBadge">Optional</span>
+              </label>
+              <input class="field-input" type="text" id="nidPassportInfo" name="nidPassportInfo" maxlength="80" data-i18n-placeholder="phNidInfo" placeholder="Provide only if necessary for verification" />
+              <div class="field-hint" data-i18n="hintNidInfo">Optional: Only provide if requested or genuinely needed for identity verification.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 1: Section B - Address Information -->
+        <div class="form-card step-panel hidden" data-step="1">
+          <div class="section-head">
+            <div class="section-head-left">
+              <div class="section-icon">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              </div>
+              <div>
+                <h3 data-i18n="secBTitle">Section B: Address Information</h3>
+                <p data-i18n="secBDesc">Provide your present and permanent residential location details.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field-group col-span-2">
+              <label class="field-label" for="presentAddress" data-i18n="lblPresentAddress">Present Residential Address</label>
+              <textarea class="field-textarea" id="presentAddress" name="presentAddress" maxlength="400" data-i18n-placeholder="phPresentAddress" placeholder="House, Road, Area / Village"></textarea>
+            </div>
+
+            <div class="field-group col-span-2">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                <label class="field-label" for="permanentAddress" data-i18n="lblPermanentAddress">Permanent Address</label>
+                <label class="inline-check">
+                  <input type="checkbox" id="sameAsPresentCheck" />
+                  <span data-i18n="lblSameAsPresent">Same as Present Address</span>
+                </label>
+              </div>
+              <textarea class="field-textarea" id="permanentAddress" name="permanentAddress" maxlength="400" data-i18n-placeholder="phPermanentAddress" placeholder="Permanent House, Village / Area"></textarea>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="district" data-i18n="lblDistrict">District</label>
+              <input class="field-input" type="text" id="district" name="district" maxlength="100" data-i18n-placeholder="phDistrict" placeholder="e.g., Dhaka" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="upazilaThana" data-i18n="lblUpazila">Upazila / Thana</label>
+              <input class="field-input" type="text" id="upazilaThana" name="upazilaThana" maxlength="100" data-i18n-placeholder="phUpazila" placeholder="e.g., Dhanmondi" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="division" data-i18n="lblDivision">Division</label>
+              <select class="field-select" id="division" name="division">
+                <option value="" data-i18n="optSelect">Select an option</option>
+                <option value="Dhaka" data-i18n="divDhaka">Dhaka</option>
+                <option value="Chattogram" data-i18n="divChattogram">Chattogram</option>
+                <option value="Rajshahi" data-i18n="divRajshahi">Rajshahi</option>
+                <option value="Khulna" data-i18n="divKhulna">Khulna</option>
+                <option value="Barishal" data-i18n="divBarishal">Barishal</option>
+                <option value="Sylhet" data-i18n="divSylhet">Sylhet</option>
+                <option value="Rangpur" data-i18n="divRangpur">Rangpur</option>
+                <option value="Mymensingh" data-i18n="divMymensingh">Mymensingh</option>
+                <option value="Outside Bangladesh" data-i18n="divOutsideBD">Outside Bangladesh / International</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="country" data-i18n="lblCountry">Country</label>
+              <input class="field-input" type="text" id="country" name="country" maxlength="100" value="Bangladesh" data-i18n-placeholder="phCountry" placeholder="e.g., Bangladesh" />
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 2: Section C - Educational Background -->
+        <div class="form-card step-panel hidden" data-step="2">
+          <div class="section-head">
+            <div class="section-head-left">
+              <div class="section-icon">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+              </div>
+              <div>
+                <h3 data-i18n="secCTitle">Section C: Educational Background</h3>
+                <p data-i18n="secCDesc">Add one or more educational qualifications using the dynamic selector below.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="edu-list" id="educationList"></div>
+          <div class="field-error" id="err_educations" style="margin-top:0.65rem;"></div>
+
+          <div style="margin-top:1.1rem;">
+            <button type="button" class="btn btn-secondary" id="addEducationBtn" data-i18n="btnAddEducation">+ Add Another Qualification</button>
+          </div>
+        </div>
+
+        <!-- STEP 3: Section D - Professional Information -->
+        <div class="form-card step-panel hidden" data-step="3">
+          <div class="section-head">
+            <div class="section-head-left">
+              <div class="section-icon">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+              </div>
+              <div>
+                <h3 data-i18n="secDTitle">Section D: Professional Information</h3>
+                <p data-i18n="secDDesc">Share your current academic or professional engagement.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field-group">
+              <label class="field-label" for="professionalStatus" data-i18n="lblProfStatus">Current Professional Status</label>
+              <select class="field-select" id="professionalStatus" name="professionalStatus">
+                <option value="" data-i18n="optSelect">Select an option</option>
+                <option value="Student" data-i18n="profStudent">Student</option>
+                <option value="Job Holder" data-i18n="profJobHolder">Job Holder</option>
+                <option value="Business Owner" data-i18n="profBusinessOwner">Business Owner</option>
+                <option value="Freelancer" data-i18n="profFreelancer">Freelancer</option>
+                <option value="Researcher" data-i18n="profResearcher">Researcher</option>
+                <option value="Unemployed" data-i18n="profUnemployed">Unemployed</option>
+                <option value="Other" data-i18n="profOther">Other</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="organization" data-i18n="lblOrganization">Current Organization / Institution</label>
+              <input class="field-input" type="text" id="organization" name="organization" maxlength="180" data-i18n-placeholder="phOrganization" placeholder="Company, university, or organization name" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="designation" data-i18n="lblDesignation">Current Designation</label>
+              <input class="field-input" type="text" id="designation" name="designation" maxlength="120" data-i18n-placeholder="phDesignation" placeholder="e.g., Software Engineer / Student / Founder" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="professionalField" data-i18n="lblProfField">Professional Field</label>
+              <input class="field-input" type="text" id="professionalField" name="professionalField" maxlength="120" data-i18n-placeholder="phProfField" placeholder="e.g., Information Technology, Healthcare, Finance" />
+            </div>
+
+            <div class="field-group col-span-2">
+              <label class="field-label" for="workplaceAddress" data-i18n="lblWorkplaceAddr">Present Workplace / Institution Address</label>
+              <textarea class="field-textarea" id="workplaceAddress" name="workplaceAddress" maxlength="300" data-i18n-placeholder="phWorkplaceAddr" placeholder="City, area, or office/campus address"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 4: Section E - Document Verification -->
+        <div class="form-card step-panel hidden" data-step="4">
+          <div class="section-head">
+            <div class="section-head-left">
+              <div class="section-icon">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+              </div>
+              <div>
+                <h3 data-i18n="secETitle">Section E: Document Verification</h3>
+                <p data-i18n="secEDesc">Optional verification documents stored in a private, restricted Google Drive folder.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="privacy-notice-banner">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;color:var(--info);"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-i18n="docPrivacyBanner">Security Guarantee: Uploaded files are never made public. They are stored inside a restricted private Google Drive folder accessible only to authorized administrators.</span>
+          </div>
+
+          <div class="upload-grid">
+            <!-- Profile Photo -->
+            <div class="upload-card" data-doc-field="profilePhoto">
+              <div class="upload-top">
+                <div>
+                  <div class="field-label">
+                    <span data-i18n="docProfilePhoto">Profile Photo</span>
+                    <span class="opt-tag" data-i18n="optionalBadge">Optional</span>
+                  </div>
+                  <div class="upload-meta" data-i18n="docProfileMeta">JPG, JPEG, PNG • Max 2 MB</div>
+                </div>
+              </div>
+              <input type="file" class="hidden" id="file_profilePhoto" accept=".jpg,.jpeg,.png,image/jpeg,image/png" />
+              <label class="upload-drop-btn" for="file_profilePhoto">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                <span data-i18n="dropzonePrompt">Click to upload or drag &amp; drop file</span>
+              </label>
+              <div class="file-preview-box hidden" id="preview_profilePhoto"></div>
+              <div class="field-error" id="err_profilePhoto"></div>
+            </div>
+
+            <!-- NID / Passport -->
+            <div class="upload-card" data-doc-field="nidPassport">
+              <div class="upload-top">
+                <div>
+                  <div class="field-label">
+                    <span data-i18n="docNidPassport">NID Card / Passport</span>
+                    <span class="opt-tag" data-i18n="optionalBadge">Optional</span>
+                  </div>
+                  <div class="upload-meta" data-i18n="docNidMeta">Only if genuinely required • JPG, JPEG, PNG, PDF • Max 5 MB</div>
+                </div>
+              </div>
+              <input type="file" class="hidden" id="file_nidPassport" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" />
+              <label class="upload-drop-btn" for="file_nidPassport">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                <span data-i18n="dropzonePrompt">Click to upload or drag &amp; drop file</span>
+              </label>
+              <div class="file-preview-box hidden" id="preview_nidPassport"></div>
+              <div class="field-error" id="err_nidPassport"></div>
+            </div>
+
+            <!-- Educational Certificate -->
+            <div class="upload-card" data-doc-field="educationalCertificate">
+              <div class="upload-top">
+                <div>
+                  <div class="field-label">
+                    <span data-i18n="docEduCert">Educational Certificate</span>
+                    <span class="opt-tag" data-i18n="optionalBadge">Optional</span>
+                  </div>
+                  <div class="upload-meta" data-i18n="docEduMeta">JPG, JPEG, PNG, PDF • Max 5 MB</div>
+                </div>
+              </div>
+              <input type="file" class="hidden" id="file_educationalCertificate" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" />
+              <label class="upload-drop-btn" for="file_educationalCertificate">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                <span data-i18n="dropzonePrompt">Click to upload or drag &amp; drop file</span>
+              </label>
+              <div class="file-preview-box hidden" id="preview_educationalCertificate"></div>
+              <div class="field-error" id="err_educationalCertificate"></div>
+            </div>
+
+            <!-- Student ID / Professional ID -->
+            <div class="upload-card" data-doc-field="professionalId">
+              <div class="upload-top">
+                <div>
+                  <div class="field-label">
+                    <span data-i18n="docProfId">Student ID / Professional ID</span>
+                    <span class="opt-tag" data-i18n="optionalBadge">Optional</span>
+                  </div>
+                  <div class="upload-meta" data-i18n="docProfMeta">JPG, JPEG, PNG, PDF • Max 5 MB</div>
+                </div>
+              </div>
+              <input type="file" class="hidden" id="file_professionalId" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" />
+              <label class="upload-drop-btn" for="file_professionalId">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                <span data-i18n="dropzonePrompt">Click to upload or drag &amp; drop file</span>
+              </label>
+              <div class="file-preview-box hidden" id="preview_professionalId"></div>
+              <div class="field-error" id="err_professionalId"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 5: Section F - Additional Info & Consent -->
+        <div class="form-card step-panel hidden" data-step="5">
+          <div class="section-head">
+            <div class="section-head-left">
+              <div class="section-icon">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              </div>
+              <div>
+                <h3 data-i18n="secFTitle">Section F: Additional Information &amp; Consent</h3>
+                <p data-i18n="secFDesc">Tell us about your motivation, interests, and review the privacy terms.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field-group col-span-2">
+              <label class="field-label" for="reasonToJoin" data-i18n="lblReasonJoin">Why do you want to join this WhatsApp community?</label>
+              <textarea class="field-textarea" id="reasonToJoin" name="reasonToJoin" maxlength="1500" data-i18n-placeholder="phReasonJoin" placeholder="Briefly share your goals and how you hope to contribute or benefit..."></textarea>
+            </div>
+
+            <div class="field-group col-span-2">
+              <label class="field-label" for="areasOfInterest" data-i18n="lblInterests">Your Areas of Interest</label>
+              <div class="chips-wrap" id="interestChips"></div>
+              <input class="field-input" type="text" id="areasOfInterest" name="areasOfInterest" maxlength="500" data-i18n-placeholder="phInterests" placeholder="Select tags above or type comma-separated interests" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="referredBy" data-i18n="lblReferredBy">Who invited or referred you?</label>
+              <input class="field-input" type="text" id="referredBy" name="referredBy" maxlength="150" data-i18n-placeholder="phReferredBy" placeholder="Name or WhatsApp handle of the referrer (if any)" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="additionalComments">
+                <span data-i18n="lblComments">Additional Comments</span>
+                <span class="opt-tag" data-i18n="optionalBadge">Optional</span>
+              </label>
+              <input class="field-input" type="text" id="additionalComments" name="additionalComments" maxlength="1000" data-i18n-placeholder="phComments" placeholder="Any extra notes for the community administrators..." />
+            </div>
+          </div>
+
+          <!-- Privacy & Mandatory Consent -->
+          <div class="consent-box" id="consentBox">
+            <label class="consent-label" for="consentGiven">
+              <input type="checkbox" id="consentGiven" name="consentGiven" required />
+              <span data-i18n="consentText">I confirm that the information provided is accurate. I understand that my information will only be used for membership verification and community administration. I consent to the collection and secure handling of my submitted information.</span>
+            </label>
+            <div class="consent-links">
+              <button type="button" class="link-btn" id="openPrivacyModalBtn" data-i18n="linkPrivacyPolicy">Read Privacy Policy &amp; Data Deletion Guide</button>
+            </div>
+            <div class="field-error" id="err_consentGiven" style="margin-top:0.5rem;padding-left:1.95rem;"></div>
+          </div>
+        </div>
+
+        <!-- Step Navigation Buttons -->
+        <div class="form-nav" id="formNavBar">
+          <button type="button" class="btn btn-secondary btn-lg hidden" id="prevStepBtn" data-i18n="btnPrev">Previous</button>
+          <div style="flex:1;"></div>
+          <button type="button" class="btn btn-primary btn-lg" id="nextStepBtn" data-i18n="btnNext">Next Step</button>
+          <button type="submit" class="btn btn-primary btn-lg hidden" id="submitFormBtn">
+            <span id="submitBtnText" data-i18n="btnSubmit">Submit Registration</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- Submission Success View -->
+      <div class="success-card hidden" id="successScreen">
+        <div class="success-icon">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <h2 data-i18n="successTitle">Registration Submitted Successfully!</h2>
+        <p style="color:var(--text-secondary);" data-i18n="successSubtitle">Your membership application has been securely recorded.</p>
+
+        <div style="margin-top:1.25rem;font-size:0.82rem;font-weight:700;color:var(--text-muted);" data-i18n="successRegIdLabel">Your Unique Registration ID</div>
+        <div class="reg-id-box">
+          <span class="reg-id-code" id="submittedRegId">WCM-2026-000000</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="copyRegIdBtn" data-i18n="btnCopyId">Copy ID</button>
+        </div>
+
+        <p style="max-width:560px;margin:0.75rem auto 1.5rem;color:var(--text-secondary);font-size:0.93rem;" data-i18n="successApprovalNotice">
+          Membership approval is subject to administrator verification. Please keep your Registration ID safe to track your verification status.
+        </p>
+
+        <div style="display:flex;justify-content:center;gap:0.75rem;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="successCheckStatusBtn" data-i18n="btnCheckMyStatus">Check Verification Status</button>
+          <button type="button" class="btn btn-secondary" id="newRegistrationBtn" data-i18n="btnNewRegistration">Submit Another Application</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ADMIN PORTAL VIEW ==================== -->
+    <section id="adminView" class="hidden">
+      <!-- Admin Login Gate -->
+      <div class="admin-login-wrap" id="adminLoginCard">
+        <div class="form-card">
+          <div class="section-head">
+            <div class="section-head-left">
+              <div class="section-icon">
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </div>
+              <div>
+                <h3 data-i18n="adminLoginTitle">Administrator Portal</h3>
+                <p data-i18n="adminLoginDesc">Restricted access. Authorized administrators only.</p>
+              </div>
+            </div>
+          </div>
+
+          <form id="adminLoginForm">
+            <div class="field-group" style="margin-bottom:1rem;">
+              <label class="field-label" for="adminNameInput" data-i18n="lblAdminName">Administrator Name / Label</label>
+              <input class="field-input" type="text" id="adminNameInput" maxlength="80" data-i18n-placeholder="phAdminName" placeholder="e.g., Sojib Roy" />
+            </div>
+
+            <div class="field-group" style="margin-bottom:1rem;">
+              <label class="field-label" for="adminPasscodeInput" data-i18n="lblAdminPasscode">Administrator Passcode</label>
+              <input class="field-input" type="password" id="adminPasscodeInput" required autocomplete="current-password" data-i18n-placeholder="phAdminPasscode" placeholder="Enter server-configured passcode" />
+              <div class="field-error" id="err_adminLogin"></div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg" style="width:100%;" id="adminSignInBtn" data-i18n="btnAdminSignIn">Sign In to Dashboard</button>
+          </form>
+
+          <p class="field-hint" style="margin-top:1rem;text-align:center;" data-i18n="adminSecurityNote">
+            Authentication is verified strictly on the server. No credentials are stored in frontend code.
+          </p>
+        </div>
+      </div>
+
+      <!-- Authenticated Admin Dashboard -->
+      <div id="adminDashboardWrap" class="hidden">
+        <div class="portal-hero" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;padding:1.35rem 1.65rem;">
+          <div>
+            <h2 style="margin-bottom:0.2rem;" data-i18n="adminDashTitle">Membership Verification Dashboard</h2>
+            <p style="font-size:0.85rem;">
+              <span data-i18n="adminSignedInAs">Signed in as</span>:
+              <strong id="adminSessionLabel">Administrator</strong>
+            </p>
+          </div>
+          <div style="display:flex;gap:0.55rem;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="adminRefreshBtn" data-i18n="btnRefresh">Refresh</button>
+            <button type="button" class="btn btn-primary btn-sm" id="adminExportCsvBtn" data-i18n="btnExportCsv">Export CSV</button>
+            <button type="button" class="btn btn-danger btn-sm" id="adminLogoutBtn" data-i18n="btnLogout">Sign Out</button>
+          </div>
+        </div>
+
+        <!-- KPI Stats -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label" data-i18n="statTotal">Total Applications</div>
+            <div class="stat-value" id="statTotalVal">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label" data-i18n="statPending">Pending Review</div>
+            <div class="stat-value" style="color:var(--warning);" id="statPendingVal">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label" data-i18n="statApproved">Approved Members</div>
+            <div class="stat-value" style="color:var(--accent);" id="statApprovedVal">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label" data-i18n="statRejected">Rejected</div>
+            <div class="stat-value" style="color:var(--danger);" id="statRejectedVal">0</div>
+          </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="admin-toolbar">
+          <input class="field-input" type="search" id="adminSearchInput" data-i18n-placeholder="phAdminSearch" placeholder="Search by ID, name, WhatsApp, email, district..." />
+          <select class="field-select" id="adminFilterEdu">
+            <option value="" data-i18n="filterAllEdu">All Education Levels</option>
+            <option value="SSC / Equivalent" data-i18n="eduSSC">SSC / Equivalent</option>
+            <option value="HSC / Equivalent" data-i18n="eduHSC">HSC / Equivalent</option>
+            <option value="Diploma" data-i18n="eduDiploma">Diploma</option>
+            <option value="Bachelor's / Honours" data-i18n="eduBachelor">Bachelor's / Honours</option>
+            <option value="Engineering" data-i18n="eduEngineering">Engineering</option>
+            <option value="Master's" data-i18n="eduMaster">Master's</option>
+            <option value="MPhil" data-i18n="eduMPhil">MPhil</option>
+            <option value="PhD" data-i18n="eduPhD">PhD</option>
+            <option value="Other" data-i18n="eduOther">Other</option>
+          </select>
+          <select class="field-select" id="adminFilterProf">
+            <option value="" data-i18n="filterAllProf">All Professional Statuses</option>
+            <option value="Student" data-i18n="profStudent">Student</option>
+            <option value="Job Holder" data-i18n="profJobHolder">Job Holder</option>
+            <option value="Business Owner" data-i18n="profBusinessOwner">Business Owner</option>
+            <option value="Freelancer" data-i18n="profFreelancer">Freelancer</option>
+            <option value="Researcher" data-i18n="profResearcher">Researcher</option>
+            <option value="Unemployed" data-i18n="profUnemployed">Unemployed</option>
+            <option value="Other" data-i18n="profOther">Other</option>
+          </select>
+          <select class="field-select" id="adminFilterStatus">
+            <option value="" data-i18n="filterAllStatus">All Approval Statuses</option>
+            <option value="Pending" data-i18n="statusPending">Pending</option>
+            <option value="Approved" data-i18n="statusApproved">Approved</option>
+            <option value="Rejected" data-i18n="statusRejected">Rejected</option>
+          </select>
+        </div>
+
+        <!-- Registrations Table -->
+        <div class="table-card">
+          <div class="table-scroll">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th data-i18n="thRegId">Reg ID</th>
+                  <th data-i18n="thApplicant">Applicant</th>
+                  <th data-i18n="thEducation">Education</th>
+                  <th data-i18n="thProfession">Profession</th>
+                  <th data-i18n="thStatus">Status</th>
+                  <th data-i18n="thSubmitted">Submitted</th>
+                  <th data-i18n="thActions">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminTableBody"></tbody>
+            </table>
+          </div>
+          <div id="adminEmptyState" class="hidden" style="padding:2.5rem;text-align:center;color:var(--text-muted);" data-i18n="emptyTable">
+            No registration records match the current filters.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="portal-footer">
+      <div class="footer-credit">Developed &amp; Managed by <span>SOJIB ROY</span></div>
+      <div data-i18n="footerSub">Secure Community Membership Verification Portal</div>
+    </footer>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Privacy Policy Modal -->
+  <div class="modal-backdrop hidden" id="privacyModal" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 data-i18n="privacyModalTitle">Privacy Policy &amp; Data Deletion Policy</h3>
+        <button type="button" class="icon-btn" data-close-modal="privacyModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="privacyModalContent"></div>
+        <p id="privacyContactRow" style="margin-top:1rem;padding:0.75rem 1rem;border-radius:10px;background:var(--bg-surface-alt);font-size:0.85rem;"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" data-close-modal="privacyModal" data-i18n="btnClose">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Lookup Modal -->
+  <div class="modal-backdrop hidden" id="statusModal" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 data-i18n="statusModalTitle">Check Application Status</h3>
+        <button type="button" class="icon-btn" data-close-modal="statusModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="color:var(--text-secondary);margin-top:0;" data-i18n="statusModalDesc">
+          Enter both your Registration ID and registered WhatsApp number to verify your current membership status.
+        </p>
+        <form id="statusLookupForm" style="display:flex;flex-direction:column;gap:0.9rem;">
+          <div class="field-group">
+            <label class="field-label" for="lookupRegId" data-i18n="lblLookupRegId">Registration ID</label>
+            <input class="field-input" type="text" id="lookupRegId" required data-i18n-placeholder="phLookupRegId" placeholder="e.g., WCM-2026-XXXXXX" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="lookupWhatsapp" data-i18n="lblLookupPhone">Registered WhatsApp Number</label>
+            <input class="field-input" type="tel" id="lookupWhatsapp" required data-i18n-placeholder="phWhatsapp" placeholder="e.g., +8801712345678 or 01712345678" />
+          </div>
+          <div class="field-error" id="err_statusLookup"></div>
+          <button type="submit" class="btn btn-primary" id="lookupSubmitBtn" data-i18n="btnLookupSubmit">Check Status</button>
+        </form>
+        <div id="statusLookupResult" class="hidden" style="margin-top:1.25rem;padding:1rem;border-radius:12px;background:var(--bg-surface-alt);border:1px solid var(--border-subtle);"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close-modal="statusModal" data-i18n="btnClose">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Detail & Document Review Modal -->
+  <div class="modal-backdrop hidden" id="adminDetailModal" role="dialog" aria-modal="true">
+    <div class="modal-panel modal-xl">
+      <div class="modal-head">
+        <div>
+          <h3 data-i18n="detailModalTitle">Applicant Verification Review</h3>
+          <div class="mono" id="detailRegIdBadge" style="color:var(--accent);margin-top:0.15rem;"></div>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="adminDetailModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="adminDetailBody"></div>
+      <div class="modal-foot" style="justify-content:space-between;flex-wrap:wrap;">
+        <button type="button" class="btn btn-danger btn-sm" id="adminDeleteBtn" data-i18n="btnDeleteRecord">Delete Record (Data Removal)</button>
+        <div style="display:flex;gap:0.65rem;">
+          <button type="button" class="btn btn-secondary" data-close-modal="adminDetailModal" data-i18n="btnClose">Close</button>
+          <button type="button" class="btn btn-primary" id="adminSaveDecisionBtn" data-i18n="btnSaveDecision">Save Decision</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Secure Document Preview Modal -->
+  <div class="modal-backdrop hidden" id="docPreviewModal" role="dialog" aria-modal="true">
+    <div class="modal-panel modal-xl">
+      <div class="modal-head">
+        <h3 id="docPreviewTitle">Document Preview</h3>
+        <button type="button" class="icon-btn" data-close-modal="docPreviewModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" id="docPreviewBody" style="text-align:center;"></div>
+      <div class="modal-foot">
+        <a id="docDownloadLink" class="btn btn-primary hidden" download>
+          <span data-i18n="btnDownloadDoc">Download File</span>
+        </a>
+        <button type="button" class="btn btn-secondary" data-close-modal="docPreviewModal" data-i18n="btnClose">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <?!= include('I18n'); ?>
+  <?!= include('App'); ?>
+</body>
+</html>
+
